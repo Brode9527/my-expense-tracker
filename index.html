@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="極簡記帳" />
+  <title>極簡記帳</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 pb-24">
+
+  <!-- 頂部狀態列與月份切換 -->
+  <header class="bg-indigo-600 text-white pt-10 pb-6 px-4 rounded-b-3xl shadow-md sticky top-0 z-20">
+    <div class="flex justify-between items-center mb-4">
+      <div class="flex items-center gap-2">
+        <button onclick="changeMonth(-1)" class="p-1.5 bg-indigo-500/50 rounded-full active:scale-95">◀</button>
+        <span id="currentMonthLabel" class="font-bold text-lg tracking-wide">2026-11</span>
+        <button onclick="changeMonth(1)" class="p-1.5 bg-indigo-500/50 rounded-full active:scale-95">▶</button>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="fetchData()" class="px-3 py-1.5 bg-indigo-500/60 rounded-full text-xs font-medium active:scale-95">🔄 同步</button>
+        <button onclick="openSettings()" class="px-3 py-1.5 bg-indigo-500/60 rounded-full text-xs font-medium active:scale-95">⚙️ 設定</button>
+      </div>
+    </div>
+
+    <!-- 月度總覽卡片 -->
+    <div class="grid grid-cols-3 gap-2 text-center bg-white/10 backdrop-blur-sm rounded-2xl p-3">
+      <div>
+        <div class="text-xs text-indigo-100">本月支出</div>
+        <div id="sumExpense" class="text-lg font-bold mt-0.5">$0</div>
+      </div>
+      <div class="border-x border-white/20">
+        <div class="text-xs text-indigo-100">本月收入</div>
+        <div id="sumIncome" class="text-lg font-bold mt-0.5">$0</div>
+      </div>
+      <div>
+        <div class="text-xs text-indigo-100">本月結餘</div>
+        <div id="sumBalance" class="text-lg font-bold mt-0.5">$0</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 mt-4">
+    <!-- 分頁 1：快速記帳 -->
+    <section id="tab-add" class="space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm space-y-4">
+        <!-- 支出/收入切換 -->
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+          <button id="btnTypeExpense" onclick="setType('支出')" class="py-2 rounded-lg font-bold text-sm bg-rose-500 text-white shadow-sm transition">支出</button>
+          <button id="btnTypeIncome" onclick="setType('收入')" class="py-2 rounded-lg font-bold text-sm text-slate-600 transition">收入</button>
+        </div>
+
+        <!-- 金額輸入 -->
+        <div>
+          <label class="text-xs text-slate-400 font-medium">金額 (NT$)</label>
+          <input id="inputAmount" type="number" inputmode="decimal" placeholder="0"
+            class="w-full text-4xl font-bold text-slate-800 border-b-2 border-slate-200 focus:border-indigo-500 outline-none py-2 bg-transparent" />
+        </div>
+
+        <!-- 分類快選 -->
+        <div>
+          <label class="text-xs text-slate-400 font-medium block mb-2">分類</label>
+          <div id="categoryGrid" class="grid grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- 支付方式 -->
+        <div>
+          <label class="text-xs text-slate-400 font-medium block mb-2">支付方式</label>
+          <div id="paymentGrid" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- 日期與備註 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-400 font-medium">日期</label>
+            <input id="inputDate" type="date" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 font-medium">備註 / 商家</label>
+            <input id="inputNote" type="text" placeholder="例如：午餐、7-11" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <button id="submitBtn" onclick="submitRecord()"
+          class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold rounded-xl shadow-md transition">
+          儲存這筆紀錄
+        </button>
+      </div>
+    </section>
+
+    <!-- 分頁 2：明細列表 -->
+    <section id="tab-list" class="hidden space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-slate-700">本月明細</h2>
+        <select id="filterPayment" onchange="renderList()" class="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5">
+          <option value="ALL">全部支付方式</option>
+          <option value="Apple Pay">Apple Pay</option>
+          <option value="LINE Pay">LINE Pay</option>
+          <option value="信用卡">信用卡</option>
+          <option value="現金">現金</option>
+          <option value="轉帳">轉帳</option>
+        </select>
+      </div>
+      <div id="recordList" class="space-y-2"></div>
+    </section>
+
+    <!-- 分頁 3：圖表統計 -->
+    <section id="tab-stats" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <h2 class="font-bold text-slate-700 mb-3">本月支出分類佔比</h2>
+        <div class="relative h-60 flex justify-center">
+          <canvas id="expenseChart"></canvas>
+        </div>
+      </div>
+      <div id="categoryRanking" class="bg-white rounded-2xl p-4 shadow-sm space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- 底部導覽列 -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 safe-bottom z-20">
+    <button onclick="switchTab('add')" id="nav-add" class="flex flex-col items-center text-indigo-600 font-bold text-xs px-4 py-1">
+      <span class="text-xl mb-0.5">➕</span>記一筆
+    </button>
+    <button onclick="switchTab('list')" id="nav-list" class="flex flex-col items-center text-slate-400 text-xs px-4 py-1">
+      <span class="text-xl mb-0.5">📋</span>明細
+    </button>
+    <button onclick="switchTab('stats')" id="nav-stats" class="flex flex-col items-center text-slate-400 text-xs px-4 py-1">
+      <span class="text-xl mb-0.5">📊</span>報表
+    </button>
+  </nav>
+
+  <!-- 設定視窗 -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-xl">
+      <h3 class="font-bold text-lg">連線設定</h3>
+      <p class="text-xs text-slate-500">資料僅存於此手機瀏覽器，不會上傳至 GitHub。</p>
+      <div>
+        <label class="text-xs font-medium text-slate-600">Google Apps Script 網址</label>
+        <input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-slate-600">API 密鑰 (Token)</label>
+        <input id="cfgToken" type="password" placeholder="與 Apps Script 相同的密鑰"
+          class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSettings()" class="px-4 py-2 text-sm text-slate-500">取消</button>
+        <button onclick="saveSettings()" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-xl font-bold">儲存並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity z-50"></div>
+
+  <script>
+    const EXPENSE_CATS = ["🍱 餐飲", "🚇 交通", "🛍️ 購物", "🏠 日用", "🎮 娛樂", "💊 醫療", "🧾 繳費", "📦 其他"];
+    const INCOME_CATS = ["💰 薪資", "🎁 獎金", "📈 投資", "✨ 其他"];
+    const PAYMENTS = ["LINE Pay", "Apple Pay", "信用卡", "現金", "轉帳"];
+
+    let state = {
+      records: [],
+      currentMonth: new Date().toISOString().slice(0, 7),
+      type: "支出",
+      category: "餐飲",
+      payment: "LINE Pay",
+      chart: null
+    };
+
+    function getConfig() {
+      return {
+        url: localStorage.getItem("gas_url") || "",
+        token: localStorage.getItem("gas_token") || ""
+      };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0");
+      setTimeout(() => el.classList.add("opacity-0"), 2200);
+    }
+
+    function init() {
+      document.getElementById("inputDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("currentMonthLabel").textContent = state.currentMonth;
+      renderCategoryButtons();
+      renderPaymentButtons();
+
+      const cfg = getConfig();
+      if (!cfg.url || !cfg.token) {
+        openSettings();
+      } else {
+        fetchData();
+      }
+    }
+
+    function setType(t) {
+      state.type = t;
+      const isExp = t === "支出";
+      document.getElementById("btnTypeExpense").className = isExp
+        ? "py-2 rounded-lg font-bold text-sm bg-rose-500 text-white shadow-sm transition"
+        : "py-2 rounded-lg font-bold text-sm text-slate-600 transition";
+      document.getElementById("btnTypeIncome").className = !isExp
+        ? "py-2 rounded-lg font-bold text-sm bg-emerald-500 text-white shadow-sm transition"
+        : "py-2 rounded-lg font-bold text-sm text-slate-600 transition";
+      state.category = isExp ? "餐飲" : "薪資";
+      renderCategoryButtons();
+    }
+
+    function renderCategoryButtons() {
+      const list = state.type === "支出" ? EXPENSE_CATS : INCOME_CATS;
+      const container = document.getElementById("categoryGrid");
+      container.innerHTML = list.map(item => {
+        const [icon, name] = item.split(" ");
+        const active = state.category === name;
+        return `<button onclick="selectCategory('${name}')" class="py-2 px-1 rounded-xl border text-xs flex flex-col items-center gap-1 transition ${
+          active ? "bg-indigo-50 border-indigo-500 text-indigo-700 font-bold" : "bg-slate-50 border-slate-200 text-slate-600"
+        }"><span class="text-lg">${icon}</span><span>${name}</span></button>`;
+      }).join("");
+    }
+
+    function selectCategory(name) {
+      state.category = name;
+      renderCategoryButtons();
+    }
+
+    function renderPaymentButtons() {
+      const container = document.getElementById("paymentGrid");
+      container.innerHTML = PAYMENTS.map(p => {
+        const active = state.payment === p;
+        return `<button onclick="selectPayment('${p}')" class="px-3 py-1.5 rounded-full text-xs border transition ${
+          active ? "bg-indigo-600 border-indigo-600 text-white font-bold" : "bg-white border-slate-200 text-slate-600"
+        }">${p}</button>`;
+      }).join("");
+    }
+
+    function selectPayment(p) {
+      state.payment = p;
+      renderPaymentButtons();
+    }
+
+    function switchTab(tab) {
+      ["add", "list", "stats"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`nav-${t}`).className = t === tab
+          ? "flex flex-col items-center text-indigo-600 font-bold text-xs px-4 py-1"
+          : "flex flex-col items-center text-slate-400 text-xs px-4 py-1";
+      });
+      if (tab === "stats") renderStats();
+    }
+
+    function changeMonth(delta) {
+      const [y, m] = state.currentMonth.split("-").map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      state.currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      document.getElementById("currentMonthLabel").textContent = state.currentMonth;
+      updateDashboard();
+      renderList();
+      renderStats();
+    }
+
+    function getMonthRecords() {
+      return state.records
+        .filter(r => r.date && r.date.startsWith(state.currentMonth))
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    }
+
+    function updateDashboard() {
+      const rows = getMonthRecords();
+      const exp = rows.filter(r => r.type === "支出").reduce((s, r) => s + r.amount, 0);
+      const inc = rows.filter(r => r.type === "收入").reduce((s, r) => s + r.amount, 0);
+      document.getElementById("sumExpense").textContent = "$" + exp.toLocaleString();
+      document.getElementById("sumIncome").textContent = "$" + inc.toLocaleString();
+      document.getElementById("sumBalance").textContent = "$" + (inc - exp).toLocaleString();
+    }
+
+    function renderList() {
+      const filterPay = document.getElementById("filterPayment").value;
+      const rows = getMonthRecords().filter(r => filterPay === "ALL" || r.payment === filterPay);
+      const container = document.getElementById("recordList");
+
+      if (!rows.length) {
+        container.innerHTML = `<div class="text-center text-slate-400 text-sm py-10 bg-white rounded-2xl">本月尚無紀錄</div>`;
+        return;
+      }
+
+      container.innerHTML = rows.map(r => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm flex justify-between items-center">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm text-slate-800">${r.category}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${r.payment}</span>
+              ${r.source === "iOS捷徑" ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">⚡捷徑</span>` : ""}
+            </div>
+            <div class="text-xs text-slate-400 mt-1">${r.date} ${r.time} ${r.note ? "· " + r.note : ""}</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-bold ${r.type === "支出" ? "text-rose-500" : "text-emerald-600"}">
+              ${r.type === "支出" ? "-" : "+"}$${r.amount.toLocaleString()}
+            </span>
+            <button onclick="deleteRecord('${r.id}')" class="text-slate-300 hover:text-rose-500 text-sm">✕</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderStats() {
+      const rows = getMonthRecords().filter(r => r.type === "支出");
+      const map = {};
+      rows.forEach(r => { map[r.category] = (map[r.category] || 0) + r.amount; });
+      const entries = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      const total = entries.reduce((s, e) => s + e[1], 0);
+
+      const ctx = document.getElementById("expenseChart");
+      if (state.chart) state.chart.destroy();
+      state.chart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: entries.map(e => e[0]),
+          datasets: [{
+            data: entries.map(e => e[1]),
+            backgroundColor: ["#6366f1", "#f43f5e", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"]
+          }]
+        },
+        options: { plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } } }
+      });
+
+      const rankEl = document.getElementById("categoryRanking");
+      rankEl.innerHTML = entries.length ? entries.map(([cat, amt]) => {
+        const pct = total ? Math.round((amt / total) * 100) : 0;
+        return `
+          <div class="flex justify-between items-center text-sm">
+            <span class="font-medium">${cat} <span class="text-xs text-slate-400">(${pct}%)</span></span>
+            <span class="font-bold">$${amt.toLocaleString()}</span>
+          </div>`;
+      }).join("") : `<div class="text-center text-slate-400 text-sm py-4">尚無支出資料</div>`;
+    }
+
+    async function fetchData() {
+      const cfg = getConfig();
+      if (!cfg.url) return;
+      showToast("同步資料中...");
+      try {
+        const res = await fetch(`${cfg.url}?token=${encodeURIComponent(cfg.token)}`);
+        const json = await res.json();
+        if (json.status === "ok") {
+          state.records = json.data;
+          updateDashboard();
+          renderList();
+          showToast("同步完成");
+        } else {
+          showToast("錯誤：" + json.message);
+        }
+      } catch (err) {
+        showToast("連線失敗，請檢查網址與權限");
+      }
+    }
+
+    async function submitRecord() {
+      const cfg = getConfig();
+      if (!cfg.url) return openSettings();
+      const amount = Number(document.getElementById("inputAmount").value);
+      if (!amount || amount <= 0) return showToast("請輸入正確金額");
+
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.textContent = "儲存中...";
+
+      const payload = {
+        token: cfg.token,
+        action: "add",
+        date: document.getElementById("inputDate").value,
+        type: state.type,
+        category: state.category,
+        payment: state.payment,
+        amount: amount,
+        note: document.getElementById("inputNote").value.trim(),
+        source: "網頁"
+      };
+
+      try {
+        // 使用 text/plain 避開 Google Apps Script 的 CORS 預檢限制
+        const res = await fetch(cfg.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (json.status === "ok") {
+          state.records.push(json.record);
+          document.getElementById("inputAmount").value = "";
+          document.getElementById("inputNote").value = "";
+          updateDashboard();
+          renderList();
+          showToast("已儲存至試算表！");
+        } else {
+          showToast("失敗：" + json.message);
+        }
+      } catch (err) {
+        showToast("傳送失敗，請稍後再試");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "儲存這筆紀錄";
+      }
+    }
+
+    async function deleteRecord(id) {
+      if (!confirm("確定要刪除這筆紀錄嗎？")) return;
+      const cfg = getConfig();
+      try {
+        const res = await fetch(cfg.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ token: cfg.token, action: "delete", id })
+        });
+        const json = await res.json();
+        if (json.status === "ok") {
+          state.records = state.records.filter(r => r.id !== id);
+          updateDashboard();
+          renderList();
+          showToast("已刪除");
+        }
+      } catch (err) {
+        showToast("刪除失敗");
+      }
+    }
+
+    function openSettings() {
+      const cfg = getConfig();
+      document.getElementById("cfgUrl").value = cfg.url;
+      document.getElementById("cfgToken").value = cfg.token;
+      document.getElementById("settingsModal").classList.replace("hidden", "flex");
+    }
+
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.replace("flex", "hidden");
+    }
+
+    function saveSettings() {
+      localStorage.setItem("gas_url", document.getElementById("cfgUrl").value.trim());
+      localStorage.setItem("gas_token", document.getElementById("cfgToken").value.trim());
+      closeSettings();
+      fetchData();
+    }
+
+    init();
+  </script>
+</body>
+</html>
