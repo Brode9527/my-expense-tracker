@@ -149,7 +149,7 @@ const bals=()=>{const o={};banks.forEach(b=>o[b.bank]=(o[b.bank]||0)+(isOut(b.ty
 const bankList=()=>[...new Set(banks.map(b=>b.bank))];
 const bankOpts=()=>['不連動',...bankList()];
 const call=async b=>{try{const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:cfg.token,...b}),signal:AbortSignal.timeout?.(20000)});return await r.json()}catch(e){return{ok:false,error:'連線失敗，請檢查網址、網路或是否已重新部署'}}};
-const catOp=async(action,type,name)=>{const r=await call({action,type,name});if(r.ok&&r.cats){EC=r.cats.支出||EC;IC=r.cats.收入||IC}return r};
+const catOp=async(action,type,name,to)=>{const r=await call({action,type,name,to});if(r.ok&&r.cats){EC=r.cats.支出||EC;IC=r.cats.收入||IC}return r};
 
 let seq=0,ready=0;
 async function load(){
@@ -315,10 +315,10 @@ const FORMS={
       {t:'c',k:'type',l:'類型',o:()=>BT},
       {t:'c',k:'fromBank',l:'轉出銀行',o:()=>bl,s:S=>S.type==='轉帳'&&bl.length>0},
       {t:'c',k:'toBank',l:'轉入銀行',o:()=>bl,s:S=>S.type==='轉帳'&&bl.length>0},
-      {k:'fee',l:'轉帳手續費（選填，由轉出銀行扣）',m:'decimal',s:S=>S.type==='轉帳'&&bl.length>0},
       {t:'c',k:'bankSel',l:'選擇銀行／帳戶',o:()=>[...bl,'＋ 新帳戶'],s:S=>S.type!=='轉帳'&&bl.length>0},
       {k:'newBank',l:'輸入新銀行／帳戶名稱（例如：台新、國泰）',s:S=>S.type!=='轉帳'&&(bl.length===0||S.bankSel==='＋ 新帳戶')},
       {k:'amount',l:'金額',m:'decimal'},
+      {k:'fee',l:'轉帳手續費（選填，由轉出銀行扣）',m:'decimal',s:S=>S.type==='轉帳'&&bl.length>0},
       {k:'note',l:'備註（選填）'},
       {k:'date',t:'datetime-local',l:'時間'}
     ],{type:'存入',fromBank:bl[0]||'',toBank:bl[1]||bl[0]||'',bankSel:bl[0]||'＋ 新帳戶',date:nowL()},
@@ -343,12 +343,19 @@ FORMS.list=FORMS.home;
 
 function drawCatMgr(){
   if(!cfg.url){$('#catMgr').innerHTML='';return}
-  const blk=(t,arr)=>'<div class="lab">'+t+'分類（點 ✕ 刪除）</div><div class="chips">'+arr.map(x=>'<button class="chip" data-cdel="'+t+'" data-n="'+esc(x)+'">'+esc(x)+' ✕</button>').join('')+'</div><div class="row"><input id="ni_'+t+'" placeholder="新增'+t+'分類名稱"><button data-cadd="'+t+'">新增</button></div>';
+  const blk=(t,arr)=>'<div class="lab">'+t+'分類（✎ 改名　✕ 刪除）</div><div class="chips">'+arr.map(x=>'<span class="chip" style="display:inline-flex;gap:10px;align-items:center"><button data-cren="'+t+'" data-n="'+esc(x)+'" style="padding:0">'+esc(x)+' ✎</button><button data-cdel="'+t+'" data-n="'+esc(x)+'" style="padding:0;opacity:.7">✕</button></span>').join('')+'</div><div class="row"><input id="ni_'+t+'" placeholder="新增'+t+'分類名稱"><button data-cadd="'+t+'">新增</button></div>';
   $('#catMgr').innerHTML='<hr><b>自訂分類管理</b>'+blk('支出',EC)+blk('收入',IC);
 }
 $('#catMgr').onclick=async e=>{
-  const b=e.target.closest('[data-cdel],[data-cadd]');if(!b)return;
-  const del=!!b.dataset.cdel,t=b.dataset.cdel||b.dataset.cadd,n=del?b.dataset.n:$('#ni_'+t).value.trim();
+  const b=e.target.closest('[data-cdel],[data-cadd],[data-cren]');if(!b)return;
+  const D=b.dataset,t=D.cdel||D.cadd||D.cren;
+  if(D.cren){
+    const to=(prompt('把「'+D.n+'」改名為：',D.n)||'').trim();if(!to||to===D.n)return;
+    const r=await catOp('cat_rename',t,D.n,to);
+    if(r.ok){drawCatMgr();load()}else alert(r.error||'改名失敗');
+    return;
+  }
+  const del=!!D.cdel,n=del?D.n:$('#ni_'+t).value.trim();
   if(!n||(del&&!confirm('確定刪除「'+n+'」分類？')))return;
   const r=await catOp(del?'cat_del':'cat_add',t,n);
   if(r.ok){drawCatMgr();render()}else alert(r.error||(del?'刪除失敗':'新增失敗'));
