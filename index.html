@@ -251,7 +251,7 @@ $('#v').onclick=async e=>{
   if(D.ob!==undefined){ob=ob===D.ob?'':D.ob;return render()}
   const A=D.tg?['rec_toggle',D.tg]:D.del?['delete',D.del]:D.rd?['rec_del',D.rd]:['bank_del',D.bd];
   const isTr=D.bd&&(D.bd.startsWith('T1_')||D.bd.startsWith('T2_'));
-  if(!D.tg&&!confirm(D.del?'確定刪除這筆？（若有連動銀行扣款會一併還原）':isTr?'確定刪除這筆轉帳？（轉出與轉入兩邊會一併刪除）':'確定刪除這筆？'))return;
+  if(!D.tg&&!confirm(D.del?'確定刪除這筆？（若有連動銀行扣款會一併還原）':isTr?'確定刪除這筆轉帳？（轉出與轉入兩邊會一併刪除）':D.bd&&D.bd.startsWith('L_')?'這筆是消費連動的扣款，會一併刪除對應的消費紀錄，確定？':'確定刪除這筆？'))return;
   const r=await call({action:A[0],id:A[1]});if(r.error)alert(r.error);load();
 };
 function ask(title,fs,S,cb){
