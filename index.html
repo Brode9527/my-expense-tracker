@@ -100,10 +100,8 @@ hr{border:0;border-top:1px solid var(--ln);margin:18px 0 12px}
 .a-radar{transform-origin:12px 12px;animation:spin 3.5s linear infinite}
 .a-float{animation:float 2.6s ease-in-out infinite}
 .a-pulse{transform-origin:12px 12px;animation:pulse 1.8s ease-in-out infinite}
-.a-eq1{transform-origin:6px 19px;animation:eq 1.3s ease-in-out infinite}
-.a-eq2{transform-origin:10px 19px;animation:eq 1.3s ease-in-out .2s infinite}
-.a-eq3{transform-origin:14px 19px;animation:eq 1.3s ease-in-out .4s infinite}
-.a-eq4{transform-origin:18px 19px;animation:eq 1.3s ease-in-out .6s infinite}
+.a-eq1,.a-eq2,.a-eq3,.a-eq4{animation:eq 1.3s ease-in-out infinite}
+.a-eq1{transform-origin:6px 19px}.a-eq2{transform-origin:10px 19px;animation-delay:.2s}.a-eq3{transform-origin:14px 19px;animation-delay:.4s}.a-eq4{transform-origin:18px 19px;animation-delay:.6s}
 </style></head><body>
 <header><h1>記帳 PULSE</h1><div class="nv"><button id="prev">‹</button><span id="ym"></span><button id="next">›</button><button id="cfgBtn">⚙</button></div></header>
 <main id="v"></main>
@@ -118,7 +116,7 @@ hr{border:0;border-top:1px solid var(--ln);margin:18px 0 12px}
   <div id="catMgr"></div>
 </dialog>
 <script>
-const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0'),fmt=n=>Math.round(n).toLocaleString('zh-TW');
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0'),fmt=n=>(Math.round(n)||0).toLocaleString('zh-TW');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let EC=['餐飲','交通','購物','娛樂','居家','醫療','學習','訂閱','其他'],IC=['薪資','獎金','投資','其他'];
 const AC=['現金','信用卡','LINE Pay','Apple Pay','轉帳'],BT=['存入','領出','轉帳','繳卡費','利息','期初餘額'];
@@ -126,7 +124,7 @@ const isOut=t=>t==='領出'||t==='消費扣款'||t==='繳卡費'||t==='轉出';
 const P={餐飲:'M4 3v7a2 2 0 0 0 2 2v9M8 3v7M6 3v7M16 3c-2 2-2 6 0 8v10',交通:'M5 16V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8M3 16h18M7 19v-3M17 19v-3M8 11h8',購物:'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0',娛樂:'M6 4l14 8-14 8z',居家:'M3 11l9-8 9 8M5 10v10h14V10',醫療:'M12 5v14M5 12h14',學習:'M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z',訂閱:'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',繳卡費:'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20M7 15h4',其他:'M6 12h.01M12 12h.01M18 12h.01',存入:'M12 4v14M6 12l6 6 6-6',領出:'M12 20V6M6 12l6-6 6 6',利息:'M19 5L5 19M7 7h.01M17 17h.01',銀行:'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18',首頁:'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z',明細:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',時鐘:'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18'};
 P.薪資=P.獎金=P.投資=P.收入入帳=P.轉入=P.存入;P.消費扣款=P.轉出=P.領出;P.期初餘額=P.銀行;
 const CC={餐飲:'#f59e0b',交通:'#3b82f6',購物:'#ec4899',娛樂:'#8b5cf6',居家:'#14b8a6',醫療:'#ef4444',學習:'#6366f1',訂閱:'#a855f7',繳卡費:'#06b6d4',其他:'#94a3b8',薪資:'#10b981',獎金:'#22c55e',投資:'#0ea5e9',存入:'#10b981',收入入帳:'#10b981',轉入:'#06b6d4',領出:'#f43f5e',消費扣款:'#f43f5e',轉出:'#f59e0b',利息:'#f59e0b',期初餘額:'#3b82f6'},PAL=['#6366f1','#f59e0b','#14b8a6','#ec4899','#06b6d4','#8b5cf6'];
-const col=(k,i=0)=>CC[k]||PAL[i%6];
+const col=(k,i)=>CC[k]||PAL[(i??[...k].reduce((a,c)=>a+c.charCodeAt(0),0))%6];
 const svg=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(P[n]||P.其他)+'"/></svg>';
 const ib=(n,c)=>'<div class="ico" style="background:'+c+'">'+svg(n)+'</div>';
 
@@ -140,29 +138,30 @@ const TECH_ICO={
 let cfg={};try{cfg=JSON.parse(localStorage.getItem('cfg')||'{}')}catch(e){}
 let cur=new Date();cur.setDate(1);
 let rows=[],recs=[],banks=[],trend={},view='home',dim='cat',sel='',fl=null,ob='';
-const ym=()=>cur.getFullYear()+'-'+pad(cur.getMonth()+1);
-const nowYm=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const ymOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),ym=()=>ymOf(cur),nowYm=()=>ymOf(new Date());
 const sum=a=>a.reduce((s,x)=>s+x.amount,0);
 const nowL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
 const t0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
-const nd=r=>{const t=new Date(),y=t.getFullYear();let d=new Date(y,r.per==='每年'?r.mon-1:t.getMonth(),r.day);
-  if(d<t0())d=r.per==='每年'?new Date(y+1,r.mon-1,r.day):new Date(y,t.getMonth()+1,r.day);return d};
+const cd=(y,m,d)=>new Date(y,m,Math.min(d,new Date(y,m+1,0).getDate()));
+const nd=r=>{const t=new Date(),y=t.getFullYear(),mo=r.per==='每年'?r.mon-1:t.getMonth();let d=cd(y,mo,r.day);
+  if(d<t0())d=r.per==='每年'?cd(y+1,mo,r.day):cd(y,mo+1,r.day);return d};
 const bals=()=>{const o={};banks.forEach(b=>o[b.bank]=(o[b.bank]||0)+(isOut(b.type)?-1:1)*b.amount);return o};
 const bankList=()=>[...new Set(banks.map(b=>b.bank))];
 const bankOpts=()=>['不連動',...bankList()];
-const call=async b=>(await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:cfg.token,...b})})).json();
+const call=async b=>{try{const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:cfg.token,...b}),signal:AbortSignal.timeout?.(20000)});return await r.json()}catch(e){return{ok:false,error:'連線失敗，請檢查網址、網路或是否已重新部署'}}};
+const catOp=async(action,type,name)=>{const r=await call({action,type,name});if(r.ok&&r.cats){EC=r.cats.支出||EC;IC=r.cats.收入||IC}return r};
 
+let seq=0,ready=0;
 async function load(){
+  const my=++seq,say=t=>{ready=0;$('#v').innerHTML='<div class="empty">'+t+'</div>'};
   $('#ym').textContent=cur.getFullYear()+'年'+(cur.getMonth()+1)+'月';
-  if(!cfg.url){$('#v').innerHTML='<div class="empty">先到右上角 ⚙ 填入 Apps Script 網址與密碼</div>';return}
-  try{
-    const d=await call({action:'boot',month:ym()});
-    if(!d.ok)throw d.error;
-    ({rows,recs,banks,trend}=d);
-    if(d.cats){EC=d.cats.支出||EC;IC=d.cats.收入||IC}
-  }
-  catch(e){$('#v').innerHTML='<div class="empty">讀取失敗：'+esc(e)+'<br>請檢查設定，或確認已重新部署</div>';return}
-  render();
+  if(!cfg.url)return say('先到右上角 ⚙ 填入 Apps Script 網址與密碼');
+  const d=await call({action:'boot',month:ym()});
+  if(my!==seq)return;
+  if(!d.ok)return say('讀取失敗：'+esc(d.error)+'<br>請檢查設定，或確認已重新部署');
+  ({rows=[],recs=[],banks=[],trend={}}=d);
+  if(d.cats){EC=d.cats.支出||EC;IC=d.cats.收入||IC}
+  ready=1;render();
 }
 const day=(d,r)=>'<div class="day mu"><span>'+d+'</span><span>'+r+'</span></div>';
 
@@ -194,7 +193,7 @@ function home(){
   const now=new Date(),anchor=new Date(now.getFullYear(),now.getMonth(),1);
   const diff=(anchor.getFullYear()-cur.getFullYear())*12+(anchor.getMonth()-cur.getMonth());
   const base=(diff>=0&&diff<=5)?anchor:cur;
-  const ms=[];for(let i=5;i>=0;i--){const d=new Date(base.getFullYear(),base.getMonth()-i,1);ms.push(d.getFullYear()+'-'+pad(d.getMonth()+1))}
+  const ms=[];for(let i=5;i>=0;i--){const d=new Date(base.getFullYear(),base.getMonth()-i,1);ms.push(ymOf(d))}
   const mx=Math.max(1,...ms.map(m=>Math.max(trend[m]?.e||0,trend[m]?.i||0)));
   h+='<div class="card"><div class="tr-hd"><div class="mu">近六個月（<span class="e">支出</span>／<span class="i">收入</span>）</div>'+(ym()!==nowYm()?'<button class="tr-now" data-m="'+nowYm()+'">回本月</button>':'')+'</div><div class="tr">'+ms.map(m=>{const t=trend[m]||{e:0,i:0};
     return '<button class="mb'+(m===ym()?' on':'')+'" data-m="'+m+'"><div class="bs"><i class="be" style="height:'+t.e/mx*100+'%"></i><i class="bi" style="height:'+t.i/mx*100+'%"></i></div>'+(+m.slice(5))+'月</button>'}).join('')+'</div></div>';
@@ -239,7 +238,7 @@ $('#nav').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;
 function render(){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   $('#add').textContent={rec:'＋ 固定支出',bank:'＋ 銀行紀錄'}[view]||'＋ 記一筆';
-  $('#v').innerHTML={home,list,rec,bank}[view]();
+  if(ready)$('#v').innerHTML={home,list,rec,bank}[view]();
 }
 $('#v').onclick=async e=>{
   const t=e.target.closest('[data-go],[data-sel],[data-m],[data-dim],[data-clr],[data-del],[data-tg],[data-rd],[data-bd],[data-ob]');if(!t)return;
@@ -253,7 +252,7 @@ $('#v').onclick=async e=>{
   const A=D.tg?['rec_toggle',D.tg]:D.del?['delete',D.del]:D.rd?['rec_del',D.rd]:['bank_del',D.bd];
   const isTr=D.bd&&(D.bd.startsWith('T1_')||D.bd.startsWith('T2_'));
   if(!D.tg&&!confirm(D.del?'確定刪除這筆？（若有連動銀行扣款會一併還原）':isTr?'確定刪除這筆轉帳？（轉出與轉入兩邊會一併刪除）':'確定刪除這筆？'))return;
-  await call({action:A[0],id:A[1]});load();
+  const r=await call({action:A[0],id:A[1]});if(r.error)alert(r.error);load();
 };
 function ask(title,fs,S,cb){
   const d=$('#dF'),sync=()=>d.querySelectorAll('input').forEach(i=>S[i.dataset.k]=i.value);
@@ -261,42 +260,40 @@ function ask(title,fs,S,cb){
     const st=d.scrollTop;
     d.innerHTML='<div class="dh"><b>'+title+'</b><button class="dcls" data-cls="1">✕</button></div>'+fs.map(f=>{
       if(f.s&&!f.s(S))return'';
-      if(f.t==='c'){const o=f.o(S);if(!o.length)return'';if(!o.includes(S[f.k]))S[f.k]=o[0];return'<div class="lab">'+f.l+'</div><div class="chips" data-k="'+f.k+'">'+o.map(x=>'<button class="chip'+(x===S[f.k]?' on':'')+(x==='＋ 新帳戶'?' addc':'')+'">'+esc(x)+'</button>').join('')+(f.addCat?'<button class="chip addc" data-addcat="1">＋ 自訂</button>':'')+'</div>'}
-      return'<input data-k="'+f.k+'" type="'+(f.t||'text')+'" inputmode="'+(f.m||'text')+'" placeholder="'+f.l+'" value="'+esc(S[f.k]||'')+'"'+(f.dl?' list="dl"':'')+'>'}).join('')+
-      '<datalist id="dl">'+(fs.find(f=>f.dl)?.dl||[]).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><div class="err"></div><button class="go">儲存</button>';
+      if(f.t==='c'){const o=f.o(S);if(!o.length)return'';if(!o.includes(S[f.k]))S[f.k]=f.d??o[0];return'<div class="lab">'+f.l+'</div><div class="chips" data-k="'+f.k+'">'+o.map(x=>'<button class="chip'+(x===S[f.k]?' on':'')+(x==='＋ 新帳戶'?' addc':'')+'">'+esc(x)+'</button>').join('')+(f.addCat?'<button class="chip addc" data-addcat="1">＋ 自訂</button>':'')+'</div>'}
+      return'<input data-k="'+f.k+'" type="'+(f.t||'text')+'" inputmode="'+(f.m||'text')+'" placeholder="'+f.l+'" value="'+esc(S[f.k]||'')+'">'}).join('')+
+      '<div class="err"></div><button class="go">儲存</button>';
     d.scrollTop=st;
   };
   d.onclick=async e=>{const b=e.target;
     if(b===d||b.dataset.cls)return d.close();
     if(b.dataset.addcat){
-      sync();
-      const t=S.type||'支出',n=prompt('新增「'+t+'」分類名稱：');
-      if(!n||!n.trim())return;
-      const r=await call({action:'cat_add',type:t,name:n.trim()});
-      if(r.ok){EC=r.cats.支出;IC=r.cats.收入;S.cat=n.trim();draw()}
-      else d.querySelector('.err').textContent=r.error||'新增失敗';
+      sync();const t=S.type||'支出',n=(prompt('新增「'+t+'」分類名稱：')||'').trim();
+      if(!n)return;
+      const r=await catOp('cat_add',t,n);
+      if(r.ok){S.cat=n;draw()}else d.querySelector('.err').textContent=r.error||'新增失敗';
       return;
     }
     if(b.classList.contains('chip')){sync();S[b.parentNode.dataset.k]=b.textContent;draw()}
     else if(b.classList.contains('go')){sync();b.disabled=true;let m;try{m=await cb(S)}catch(x){m=String(x)}b.disabled=false;if(m)d.querySelector('.err').textContent=m;else d.close()}};
   draw();d.showModal();d.scrollTop=0;
 }
-const num=S=>{const a=parseFloat(S.amount);return a>0?a:0};
+const num=S=>{const a=parseFloat(String(S.amount||'').replace(/[,，\s]/g,''));return a>0?a:0};
 const FORMS={
   home:()=>ask('記一筆',[
     {t:'c',k:'type',l:'類型（繳卡費僅扣銀行，不重複計入支出）',o:()=>['支出','收入','繳卡費']},
     {k:'amount',l:'金額',m:'decimal'},
     {t:'c',k:'cat',l:'分類',o:S=>S.type==='支出'?EC:IC,addCat:1,s:S=>S.type!=='繳卡費'},
     {t:'c',k:'acct',l:'付款方式',o:()=>AC,s:S=>S.type!=='繳卡費'},
-    {t:'c',k:'bank',l:'扣款銀行帳戶（必選）',o:()=>bankList(),s:S=>S.type==='繳卡費'&&banks.length>0},
-    {t:'c',k:'bank',l:'連動銀行帳戶（自動扣款／入帳）',o:()=>bankOpts(),s:S=>S.type!=='繳卡費'&&banks.length>0},
+    {t:'c',k:'payBank',l:'扣款銀行帳戶（必選）',o:()=>bankList(),s:S=>S.type==='繳卡費'&&banks.length>0},
+    {t:'c',k:'bank',l:'連動銀行帳戶（自動扣款／入帳）',o:()=>bankOpts(),d:'不連動',s:S=>S.type!=='繳卡費'&&banks.length>0},
     {k:'note',l:'備註（商家、用途或卡別）'},
     {k:'date',t:'datetime-local',l:'時間'}
   ],{type:'支出',acct:'信用卡',bank:'不連動',date:nowL()},
     async S=>{
       if(!num(S))return'請輸入金額';
       if(S.type==='繳卡費'&&!banks.length)return'請先到「銀行」分頁新增帳戶';
-      const bk=S.type==='繳卡費'?S.bank:(S.bank==='不連動'?'':S.bank);
+      const bk=S.type==='繳卡費'?S.payBank:(S.bank==='不連動'?'':S.bank);
       const d=await call({action:'add',type:S.type,amount:num(S),cat:S.cat,acct:S.acct,bank:bk,note:(S.note||'').trim(),date:S.date.replace('T',' '),src:'web'});
       if(!d.ok)return d.error;load();
     }),
@@ -305,7 +302,7 @@ const FORMS={
     {k:'amount',l:'金額',m:'decimal'},
     {t:'c',k:'cat',l:'分類',o:()=>EC,addCat:1},
     {t:'c',k:'acct',l:'付款方式',o:()=>AC},
-    {t:'c',k:'bank',l:'扣款銀行帳戶（到期自動扣款）',o:()=>bankOpts(),s:()=>banks.length>0},
+    {t:'c',k:'bank',l:'扣款銀行帳戶（到期自動扣款）',o:()=>bankOpts(),d:'不連動',s:()=>banks.length>0},
     {t:'c',k:'per',l:'週期',o:()=>['每月','每年']},
     {k:'mon',l:'幾月扣款（1-12）',m:'numeric',s:S=>S.per==='每年'},
     {k:'day',l:'幾號扣款（1-31）',m:'numeric'}
@@ -343,25 +340,18 @@ FORMS.list=FORMS.home;
 
 function drawCatMgr(){
   if(!cfg.url){$('#catMgr').innerHTML='';return}
-  const blk=(t,arr)=>'<div class="lab">'+t+'分類（點 ✕ 刪除）</div><div class="chips">'+arr.map(x=>'<button class="chip" data-cdel="'+t+':'+esc(x)+'">'+esc(x)+' ✕</button>').join('')+'</div><div class="row"><input id="ni_'+t+'" placeholder="新增'+t+'分類名稱"><button data-cadd="'+t+'">新增</button></div>';
+  const blk=(t,arr)=>'<div class="lab">'+t+'分類（點 ✕ 刪除）</div><div class="chips">'+arr.map(x=>'<button class="chip" data-cdel="'+t+'" data-n="'+esc(x)+'">'+esc(x)+' ✕</button>').join('')+'</div><div class="row"><input id="ni_'+t+'" placeholder="新增'+t+'分類名稱"><button data-cadd="'+t+'">新增</button></div>';
   $('#catMgr').innerHTML='<hr><b>自訂分類管理</b>'+blk('支出',EC)+blk('收入',IC);
 }
 $('#catMgr').onclick=async e=>{
   const b=e.target.closest('[data-cdel],[data-cadd]');if(!b)return;
-  if(b.dataset.cdel){
-    const [t,n]=b.dataset.cdel.split(':');
-    if(!confirm('確定刪除「'+n+'」分類？'))return;
-    const r=await call({action:'cat_del',type:t,name:n});
-    if(r.ok){EC=r.cats.支出;IC=r.cats.收入;drawCatMgr();render()}else alert(r.error||'刪除失敗');
-  }else if(b.dataset.cadd){
-    const t=b.dataset.cadd,inp=$('#ni_'+t),n=inp.value.trim();
-    if(!n)return;
-    const r=await call({action:'cat_add',type:t,name:n});
-    if(r.ok){EC=r.cats.支出;IC=r.cats.收入;drawCatMgr();render()}else alert(r.error||'新增失敗');
-  }
+  const del=!!b.dataset.cdel,t=b.dataset.cdel||b.dataset.cadd,n=del?b.dataset.n:$('#ni_'+t).value.trim();
+  if(!n||(del&&!confirm('確定刪除「'+n+'」分類？')))return;
+  const r=await catOp(del?'cat_del':'cat_add',t,n);
+  if(r.ok){drawCatMgr();render()}else alert(r.error||(del?'刪除失敗':'新增失敗'));
 };
 
-$('#add').onclick=()=>cfg.url?FORMS[view]():$('#dCfg').showModal();
+$('#add').onclick=()=>cfg.url&&ready?FORMS[view]():$('#cfgBtn').click();
 $('#cfgBtn').onclick=()=>{$('#cUrl').value=cfg.url||'';$('#cTok').value=cfg.token||'';$('#cBud').value=cfg.bud||'';drawCatMgr();$('#dCfg').showModal()};
 $('#cClose').onclick=()=>$('#dCfg').close();
 $('#cSave').onclick=()=>{cfg={url:$('#cUrl').value.trim(),token:$('#cTok').value,bud:$('#cBud').value};try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){}$('#dCfg').close();load()};
