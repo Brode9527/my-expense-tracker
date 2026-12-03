@@ -8,6 +8,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
 body{padding:env(safe-area-inset-top) 0 calc(150px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background-image:radial-gradient(circle at 15% 10%,rgba(99,102,241,.12),transparent 35%),radial-gradient(circle at 85% 30%,rgba(6,182,212,.1),transparent 35%)}
+body:has(dialog[open]){overflow:hidden;touch-action:none}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}
 header h1{font-size:20px;margin:0;background:linear-gradient(90deg,#818cf8,#38bdf8,#2dd4bf);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;letter-spacing:.5px;filter:drop-shadow(0 0 12px rgba(56,189,248,.35))}
@@ -49,11 +50,13 @@ header h1{font-size:20px;margin:0;background:linear-gradient(90deg,#818cf8,#38bd
 .del{color:var(--mu);padding:6px}
 .day{margin:14px 20px 6px;display:flex;justify-content:space-between}
 .empty{margin:40px 16px;text-align:center;color:var(--mu)}
-/* 霓虹甜甜圈 */
+/* 霓虹甜甜圈與六個月趨勢 */
 .dn{width:225px;display:block;margin:4px auto 8px;filter:drop-shadow(0 0 14px rgba(99,102,241,.32))}.dn circle{cursor:pointer;transition:stroke-width .2s}
+.tr-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.tr-now{font-size:12px;color:var(--tr);padding:3px 10px;border-radius:99px;border:1px solid var(--ln);background:var(--bg)}
 .tr{display:flex;gap:6px}
 .mb{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:12px;color:var(--mu);font-size:12px}
-.mb.on{background:var(--bg);color:var(--tr);font-weight:700}
+.mb.on{background:var(--bg);color:var(--tr);font-weight:700;border:1px solid var(--ln)}
 .bs{height:100px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
 .bs i{width:32%;border-radius:6px 6px 2px 2px;min-height:3px;transform-origin:bottom;animation:grow .55s cubic-bezier(.22,1,.36,1)}
 .bs .be{background:linear-gradient(180deg,#fb7185,#e11d48);box-shadow:0 0 10px rgba(244,63,94,.35)}
@@ -68,8 +71,12 @@ nav button.on{color:var(--tr);font-weight:700}
 nav button.on::before{content:"";position:absolute;top:0;left:22%;right:22%;height:2.5px;border-radius:99px;background:linear-gradient(90deg,#6366f1,#22d3ee);box-shadow:0 0 10px #22d3ee}
 nav svg{width:22px;height:22px;display:block;margin:0 auto 2px}
 .fab{position:fixed;right:20px;bottom:calc(74px + env(safe-area-inset-bottom));height:48px;padding:0 20px;border-radius:99px;background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;font-weight:700;box-shadow:0 0 22px rgba(6,182,212,.55),0 6px 16px rgba(0,0,0,.35)}
-dialog{border:0;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin:auto auto 0;background:var(--card);color:var(--tx);max-height:90vh;overflow:auto;border-top:1px solid var(--ln)}
+/* 彈窗：鎖定捲動鏈、加上頂部標題列與關閉按鈕 */
+dialog{border:0;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin:auto auto 0;background:var(--card);color:var(--tx);max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid var(--ln)}
 dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+.dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;position:sticky;top:-16px;background:var(--card);padding:6px 0;z-index:2}
+.dh b{font-size:17px}
+.dcls{width:32px;height:32px;border-radius:50%;background:var(--bg);border:1px solid var(--ln);color:var(--mu);font-size:16px;display:grid;place-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .chip{padding:7px 14px;border-radius:999px;background:var(--bg);border:1px solid var(--ln)}
 .on.chip{background:var(--ac);color:#fff;border-color:var(--ac)}
@@ -103,6 +110,7 @@ hr{border:0;border-top:1px solid var(--ln);margin:18px 0 12px}
 <nav id="nav"></nav><button class="fab" id="add"></button>
 <dialog id="dF"></dialog>
 <dialog id="dCfg">
+  <div class="dh"><b>系統設定</b><button class="dcls" id="cClose">✕</button></div>
   <div class="lab" style="margin-top:0">Apps Script 網址</div><input id="cUrl" placeholder="https://script.google.com/macros/s/.../exec">
   <div class="lab">密碼（與 Code.gs 的 TOKEN 相同）</div><input id="cTok" type="password">
   <div class="lab">每月預算（選填）</div><input id="cBud" inputmode="numeric" placeholder="例如 30000">
@@ -122,7 +130,6 @@ const col=(k,i=0)=>CC[k]||PAL[i%6];
 const svg=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(P[n]||P.其他)+'"/></svg>';
 const ib=(n,c)=>'<div class="ico" style="background:'+c+'">'+svg(n)+'</div>';
 
-// 首頁霓虹線框動態 SVG 圖示
 const TECH_ICO={
   sub:'<svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-28 12 12)" stroke="#e879f9" stroke-width="1.8" class="a-spin"/><circle cx="12" cy="12" r="4.5" stroke="#c084fc" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="#f0abfc" class="a-pulse"/></svg>',
   clock:'<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#fb7185" stroke-width="1.8"/><circle cx="12" cy="12" r="5" stroke="rgba(251,146,60,.45)" stroke-width="1.2" stroke-dasharray="3 2"/><path d="M12 12L12 6.5" stroke="#fdba74" stroke-width="2" stroke-linecap="round" class="a-radar"/><path d="M12 12L15.5 14" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="1.5" fill="#fb7185"/></svg>',
@@ -134,6 +141,7 @@ let cfg={};try{cfg=JSON.parse(localStorage.getItem('cfg')||'{}')}catch(e){}
 let cur=new Date();cur.setDate(1);
 let rows=[],recs=[],banks=[],trend={},view='home',dim='cat',sel='',fl=null,ob='';
 const ym=()=>cur.getFullYear()+'-'+pad(cur.getMonth()+1);
+const nowYm=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const sum=a=>a.reduce((s,x)=>s+x.amount,0);
 const nowL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
 const t0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -182,13 +190,13 @@ function home(){
     '<text x="21" y="19.8" text-anchor="middle" font-size="3.1" fill="var(--mu)">'+esc(on?sel:'總支出')+'</text><text x="21" y="25.2" text-anchor="middle" font-size="4.6" font-weight="700" fill="var(--tx)">$'+fmt(on?g[sel]:E)+'</text></svg>'+
     (E?'<div class="mu" style="text-align:center">點圖或下方項目查看，再點一次看明細</div>':'<div class="mu" style="text-align:center">本月還沒有支出</div>')+'</div>';
   if(E)h+='<div class="card g">'+ent.map(([k,v],i)=>'<button class="item" data-sel="'+esc(k)+'">'+ib(dim==='cat'?k:'銀行',col(k,i))+'<div class="m"><div>'+esc(k)+'</div><small>'+Math.round(v/E*100)+'%</small></div><div class="amt">$'+fmt(v)+(k===sel?' ›':'')+'</div></button>').join('')+'</div>';
-  // 六個月趨勢（鎖定近 6 個月視窗，點選舊月後仍可點回本月）
+  // 六個月趨勢（固定鎖定近 6 個月視窗，點任何柱子不偏移 + 附回本月按鈕）
   const now=new Date(),anchor=new Date(now.getFullYear(),now.getMonth(),1);
   const diff=(anchor.getFullYear()-cur.getFullYear())*12+(anchor.getMonth()-cur.getMonth());
   const base=(diff>=0&&diff<=5)?anchor:cur;
   const ms=[];for(let i=5;i>=0;i--){const d=new Date(base.getFullYear(),base.getMonth()-i,1);ms.push(d.getFullYear()+'-'+pad(d.getMonth()+1))}
   const mx=Math.max(1,...ms.map(m=>Math.max(trend[m]?.e||0,trend[m]?.i||0)));
-  h+='<div class="card"><div class="mu" style="margin-bottom:8px">近六個月（<span class="e">支出</span>／<span class="i">收入</span>），點柱子切換月份</div><div class="tr">'+ms.map(m=>{const t=trend[m]||{e:0,i:0};
+  h+='<div class="card"><div class="tr-hd"><div class="mu">近六個月（<span class="e">支出</span>／<span class="i">收入</span>）</div>'+(ym()!==nowYm()?'<button class="tr-now" data-m="'+nowYm()+'">回本月</button>':'')+'</div><div class="tr">'+ms.map(m=>{const t=trend[m]||{e:0,i:0};
     return '<button class="mb'+(m===ym()?' on':'')+'" data-m="'+m+'"><div class="bs"><i class="be" style="height:'+t.e/mx*100+'%"></i><i class="bi" style="height:'+t.i/mx*100+'%"></i></div>'+(+m.slice(5))+'月</button>'}).join('')+'</div></div>';
   return h;
 }
@@ -249,13 +257,17 @@ $('#v').onclick=async e=>{
 };
 function ask(title,fs,S,cb){
   const d=$('#dF'),sync=()=>d.querySelectorAll('input').forEach(i=>S[i.dataset.k]=i.value);
-  const draw=()=>{d.innerHTML='<b>'+title+'</b>'+fs.map(f=>{
-    if(f.s&&!f.s(S))return'';
-    if(f.t==='c'){const o=f.o(S);if(!o.length)return'';if(!o.includes(S[f.k]))S[f.k]=o[0];return'<div class="lab">'+f.l+'</div><div class="chips" data-k="'+f.k+'">'+o.map(x=>'<button class="chip'+(x===S[f.k]?' on':'')+(x==='＋ 新帳戶'?' addc':'')+'">'+esc(x)+'</button>').join('')+(f.addCat?'<button class="chip addc" data-addcat="1">＋ 自訂</button>':'')+'</div>'}
-    return'<input data-k="'+f.k+'" type="'+(f.t||'text')+'" inputmode="'+(f.m||'text')+'" placeholder="'+f.l+'" value="'+esc(S[f.k]||'')+'"'+(f.dl?' list="dl"':'')+'>'}).join('')+
-    '<datalist id="dl">'+(fs.find(f=>f.dl)?.dl||[]).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><div class="err"></div><button class="go">儲存</button>'};
+  const draw=()=>{
+    const st=d.scrollTop;
+    d.innerHTML='<div class="dh"><b>'+title+'</b><button class="dcls" data-cls="1">✕</button></div>'+fs.map(f=>{
+      if(f.s&&!f.s(S))return'';
+      if(f.t==='c'){const o=f.o(S);if(!o.length)return'';if(!o.includes(S[f.k]))S[f.k]=o[0];return'<div class="lab">'+f.l+'</div><div class="chips" data-k="'+f.k+'">'+o.map(x=>'<button class="chip'+(x===S[f.k]?' on':'')+(x==='＋ 新帳戶'?' addc':'')+'">'+esc(x)+'</button>').join('')+(f.addCat?'<button class="chip addc" data-addcat="1">＋ 自訂</button>':'')+'</div>'}
+      return'<input data-k="'+f.k+'" type="'+(f.t||'text')+'" inputmode="'+(f.m||'text')+'" placeholder="'+f.l+'" value="'+esc(S[f.k]||'')+'"'+(f.dl?' list="dl"':'')+'>'}).join('')+
+      '<datalist id="dl">'+(fs.find(f=>f.dl)?.dl||[]).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><div class="err"></div><button class="go">儲存</button>';
+    d.scrollTop=st;
+  };
   d.onclick=async e=>{const b=e.target;
-    if(b===d)return d.close();
+    if(b===d||b.dataset.cls)return d.close();
     if(b.dataset.addcat){
       sync();
       const t=S.type||'支出',n=prompt('新增「'+t+'」分類名稱：');
@@ -267,7 +279,7 @@ function ask(title,fs,S,cb){
     }
     if(b.classList.contains('chip')){sync();S[b.parentNode.dataset.k]=b.textContent;draw()}
     else if(b.classList.contains('go')){sync();b.disabled=true;let m;try{m=await cb(S)}catch(x){m=String(x)}b.disabled=false;if(m)d.querySelector('.err').textContent=m;else d.close()}};
-  draw();d.showModal();
+  draw();d.showModal();d.scrollTop=0;
 }
 const num=S=>{const a=parseFloat(S.amount);return a>0?a:0};
 const FORMS={
@@ -351,6 +363,7 @@ $('#catMgr').onclick=async e=>{
 
 $('#add').onclick=()=>cfg.url?FORMS[view]():$('#dCfg').showModal();
 $('#cfgBtn').onclick=()=>{$('#cUrl').value=cfg.url||'';$('#cTok').value=cfg.token||'';$('#cBud').value=cfg.bud||'';drawCatMgr();$('#dCfg').showModal()};
+$('#cClose').onclick=()=>$('#dCfg').close();
 $('#cSave').onclick=()=>{cfg={url:$('#cUrl').value.trim(),token:$('#cTok').value,bud:$('#cBud').value};try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){}$('#dCfg').close();load()};
 $('#dCfg').addEventListener('click',e=>{if(e.target.id==='dCfg')e.target.close()});
 $('#prev').onclick=()=>{cur.setMonth(cur.getMonth()-1);load()};
